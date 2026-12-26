@@ -50,11 +50,24 @@ def save_movie(data):
 
     title = data["Title"]
     year = data["Year"]
+
+    if year.isdigit():
+        year = int(year)
+    else:
+        year = None
+
     genre = data["Genre"]
+    genre = None if genre == "N/A" else genre
     director = data["Director"]
+    director = None if director == "N/A" else director
     imdbrating = data["imdbRating"]
+    imdbrating = float(imdbrating) if imdbrating != "N/A" else None
     actors = data["Actors"]
+    actors = None if actors == "N/A" else actors
     plot = data["Plot"]
+    plot = None if plot == "N/A" else plot
+    poster = data["Poster"]
+    poster = None if poster == "N/A" else poster
 
     conn = None
     cursor = None
@@ -63,22 +76,25 @@ def save_movie(data):
         conn = get_connection()
         cursor = conn.cursor()
     
-        cursor.execute("SELECT title FROM movies WHERE title = ?",(title,))
+        cursor.execute(
+        "SELECT title FROM movies WHERE title = ? AND year = ?",
+        (title, year)
+        )
         movie = cursor.fetchone()
 
         if not movie:
             cursor.execute("""
-                INSERT INTO movies(title, year, genre, director, rating, actors, plot)
-                VALUES(?, ?, ?, ?, ?, ?, ?)
-                """,(title, year, genre, director, imdbrating, actors, plot))
+                INSERT INTO movies(title, year, genre, director, rating, actors, plot, poster)
+                VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+                """,(title, year, genre, director, imdbrating, actors, plot, poster))
 
             conn.commit()
-            print("Movie saved successfully")
+            return "Movie saved successfully"
             
         else:
-            print("movie already exists")
+            return "movie already exists"
     except sqlite3.Error as e:
-        print(f"Database error: {e}")
+        return f"Database error: {e}"
 
     finally:
         close_connection(conn, cursor)
@@ -258,9 +274,7 @@ def sort_movies():
     finally:
         close_connection(conn, cursor)
 
-def add_to_favorites():
-
-    title = get_title()
+def add_to_favorites(movie_id):
 
     conn = None
     cursor = None
@@ -271,34 +285,30 @@ def add_to_favorites():
         cursor = conn.cursor()
 
         cursor.execute("""
-        SELECT id FROM movies WHERE title = ?
-        """, (title,))
+        SELECT id FROM movies WHERE id = ?
+        """, (movie_id,))
 
         movie = cursor.fetchone()
 
         if not movie:
-            print("Not found movie")
-            return
-
-        movie_id = movie[0]
-
+            return "Not found movie"
+        
         cursor.execute("""
-        SELECT * FROM favorites WHERE movie_id = ?
+        SELECT movie_id FROM favorites WHERE movie_id = ?
         """, (movie_id,))
 
         favorite = cursor.fetchone()
 
         if favorite:
-            print("Duplicate data")
-            return
+            return "Movie already exists in favorites"
 
         cursor.execute("INSERT INTO favorites(movie_id) VALUES(?)" ,(movie_id,))
 
         conn.commit()
 
-        print("Movie added to favorites")
+        return "Movie added to favorites"
     except sqlite3.Error as e:
-        print(f"Database error: {e}")
+        return f"Database error: {e}"
 
     finally:
         close_connection(conn, cursor)
@@ -321,21 +331,15 @@ def show_favorites():
 
         movies = cursor.fetchall()
 
-        if not movies:
-            print("No favorites movie")
-            return
+        return movies
 
-        for movie in movies:
-            show_movie_info(movie)
     except sqlite3.Error as e:
-        print(f"Database error: {e}")
+        return f"Database error: {e}"
 
     finally:
         close_connection(conn, cursor)
 
-def remove_from_favorites():
-
-    title = get_title()
+def remove_from_favorites(movie_id):
 
     conn = None
     cursor = None
@@ -344,31 +348,27 @@ def remove_from_favorites():
         conn = get_connection()
         cursor = conn.cursor()
 
-        cursor.execute("SELECT id FROM movies WHERE title = ?",(title,))
+        cursor.execute("SELECT id FROM movies WHERE id = ?",(movie_id,))
 
         movie = cursor.fetchone()
 
         if not movie:
-            print("Not found movie")
-            return
-
-        movie_id = movie[0]
+            return "Not found movie"
 
         cursor.execute("SELECT * FROM favorites WHERE movie_id = ?",(movie_id,))
 
         favorite = cursor.fetchone()
 
         if not favorite:
-            print("Movie is not in favorites")
-            return
+            return "Movie is not in favorites"
 
         cursor.execute("DELETE FROM favorites WHERE movie_id = ?",(movie_id,))
 
         conn.commit()
 
-        print("Movie removed from  favorites")
+        return "Movie removed from favorites"
     except sqlite3.Error as e:
-        print(f"Database error: {e}")
+        return f"Database error: {e}"
 
     finally:
         close_connection(conn, cursor)

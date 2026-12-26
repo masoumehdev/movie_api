@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Movie Manager</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="flash-message {{ category }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <header class="navbar">
+        <div class="logo">MOVIE<span>MANAGER</span></div>
+
+        <nav>
+            <a href="/">Home</a>
+            <a href="#movies">Movies</a>
+            <a href="{{ url_for('favorites_page') }}">
+                Favorites <span class="favorites-count">{{ favorites_count }}</span>
+            </a>
+        </nav>
+    </header>
+
+    <main>
+        <section class="hero">
+            <h1>Discover Movies</h1>
+            <p class="hero-subtitle">Search and discover your favorite movies</p>
+
+            <form action="/search-movie" method="GET" class="search-form">
+
+                <input
+                    type="text"
+                    name="title"
+                    placeholder="Search for a movie..."
+                    required
+                >
+
+                <button type="submit">Search</button>
+
+            </form>
+
+            {% if search_results %}
+
+            <div class="search-results">
+
+                <h2>Search Result</h2>
+
+                {% for movie in search_results %}
+
+                <div class="search-result-card">
+
+                    <div class="search-movie-body">
+
+                        {% if movie["poster"] and movie["poster"] != "N/A" %}
+                            <img
+                                src="{{ movie['poster'] }}"
+                                alt="{{ movie['title'] }} poster"
+                            >
+                        {% endif %}
+
+                        <div class="movie-content">
+
+                            <h3>{{ movie["title"] }}</h3>
+
+                            <div class="movie-info">
+                                <span>{{ movie["year"] }}</span>
+                                <span>{{ movie["genre"] }}</span>
+                            </div>
+
+                            <p>Director: {{ movie["director"] }}</p>
+
+                            
+                            <p class="movie-actors">
+                                <strong>Cast:</strong> {{ movie["actors"] }}
+                            </p>
+
+                            <p class="movie-rating">
+                                ⭐ {{ movie["rating"] }} / 10
+                            </p>
+
+                            <div class="plot-container">
+                                <p class="plot-text collapsed">{{ movie["plot"] }}</p>
+                                <button type="button" class="show-more-btn" onclick="togglePlot(this)">
+                                    Show More
+                                </button>
+                            </div>
+
+                            {% if movie["is_favorite"] %}
+                                <button type="button" class="already-favorite-button" disabled>
+                                    ✓ Already in Favorites
+                                </button>
+                            {% else %}
+                                <form action="{{ url_for('add_favorite', movie_id=movie['id']) }}" method="POST">
+                                    <button type="submit" class="favorite-button">
+                                        Add to Favorites
+                                    </button>
+                                </form>
+                            {% endif %}
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                {% endfor %}
+
+            </div>
+
+        {% endif %}
+
+        {% if external_movie %}
+
+            <div class="search-results">
+
+                <h2>Search Result</h2>
+
+                <div class="search-result-card">
+
+                    <div class="search-movie-body">
+
+                    {% if external_movie["Poster"] != "N/A" %}
+                        <img
+                            src="{{ external_movie['Poster'] }}"
+                            alt="{{ external_movie['Title'] }} poster"
+                        >
+                    {% endif %}
+
+                    <div class="movie-content">
+
+                        <h3>{{ external_movie["Title"] }}</h3>
+
+                        <div class="movie-info">
+                            <span>{{ external_movie["Year"] }}</span>
+                            <span>{{ external_movie["Genre"] }}</span>
+                        </div>
+
+                        <p>Director: {{ external_movie["Director"] }}</p>
+
+                        <p class="movie-actors">
+                            <strong>Cast:</strong> {{ external_movie["Actors"] }}
+                        </p>
+
+                        <p class="movie-rating">
+                            ⭐ {{ external_movie["imdbRating"] }} / 10
+                        </p>
+
+                        <div class="plot-container">
+                            <p class="plot-text collapsed">
+                                {{ external_movie["Plot"] }}
+                            </p>
+
+                            <button
+                                type="button"
+                                class="show-more-btn"
+                                onclick="togglePlot(this)"
+                            >
+                                Show More
+                            </button>
+                        </div>
+
+                        <form action="{{ url_for('save_external_movie') }}" method="POST">
+                            <input
+                                type="hidden"
+                                name="title"
+                                value="{{ external_movie['Title'] }}"
+                            >
+
+                            <button type="submit" class="save-button">
+                                Save Movie
+                            </button>
+                        </form>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        {% endif %}
+
+            {% if error %}
+                <p class="error-message">{{ error }}</p>
+            {% endif %}
+
+            <h2 class="section-title" id="movies">My Collection</h2>
+
+            {% if movies %}
+            <div class="movies-grid">
+                {% for movie in movies %}
+
+                <div class="movie-card">
+
+                    {% if movie["poster"] and movie["poster"] != "N/A" %}
+                        <img src="{{ movie['poster'] }}" alt="{{ movie['title'] }} poster">
+                    {% endif %}
+
+                    <div class="movie-content">
+
+                        <h3>{{ movie["title"] }}</h3>
+
+                        <div class="movie-info">
+                            <span>{{ movie["year"] }}</span>
+                            <span>{{ movie["genre"] }}</span>
+                        </div>
+
+                        <p class="movie-rating">
+                            ⭐ {{ movie["rating"] }} / 10
+                        </p>
+
+                        <button
+                            class="view-details-btn"
+                            onclick="openMovieDetails(this)"
+                            data-title="{{ movie['title'] }}"
+                            data-poster="{{ movie['poster'] }}"
+                            data-director="{{ movie['director'] }}"
+                            data-actors="{{ movie['actors'] }}"
+                            data-plot="{{ movie['plot'] }}"
+                        >
+                            View Details
+                        </button>
+
+                        {% if movie["is_favorite"] %}
+                            <button type="button" class="already-favorite-button" disabled>
+                                ✓ Already in Favorites
+                            </button>
+                        {% else %}
+                            <form action="{{ url_for('add_favorite', movie_id=movie['id']) }}" method="POST">
+                                <button type="submit" class="favorite-button">
+                                    Add to Favorites
+                                </button>
+                            </form>
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+                {% endfor %}
+            </div>
+            {% elif not external_movie %}
+                <p>No movies found.</p>
+            {% endif %}
+
+        </section>
+
+        <div class="modal" id="movieModal" onclick="closeModalOutside(event)">
+            <div class="modal-content">
+
+                <button class="close-modal" onclick="closeMovieDetails()">
+                    &times;
+                </button>
+
+                <div class="modal-header">
+                    <img id="modalPoster" class="modal-poster" src="" alt="Movie Poster">
+
+                    <div class="modal-title-info">
+                        <h2 id="modalTitle"></h2>
+                        <p id="modalDirector"></p>
+                    </div>
+                </div>
+
+                <div class="modal-section">
+                    <h4>Cast</h4>
+                    <p id="modalActors"></p>
+                </div>
+
+                <div class="modal-section">
+                    <h4>Story</h4>
+                    <p id="modalPlot"></p>
+                </div>
+
+            </div>
+
+        </div>
+    </main>
+
+
+<script>
+    function openMovieDetails(button) {
+
+        const modal = document.getElementById("movieModal");
+        const poster = document.getElementById("modalPoster");
+
+        poster.src = button.dataset.poster;
+
+        document.getElementById("modalTitle").textContent =
+            button.dataset.title;
+
+        document.getElementById("modalDirector").textContent =
+            "Director: " + button.dataset.director;
+
+        document.getElementById("modalActors").textContent =
+            button.dataset.actors;
+
+        document.getElementById("modalPlot").textContent =
+            button.dataset.plot;
+
+        modal.style.display = "flex";
+
+        requestAnimationFrame(() => {
+            modal.classList.add("show");
+        });
+    }
+
+
+    function closeMovieDetails() {
+
+        const modal = document.getElementById("movieModal");
+
+        modal.classList.remove("show");
+
+        setTimeout(() => {
+            modal.style.display = "none";
+        }, 300);
+    }
+
+    function closeModalOutside(event) {
+
+    if (event.target.id === "movieModal") {
+        closeMovieDetails();
+    }
+
+    }
+
+    function togglePlot(button) {
+
+        const container = button.closest(".plot-container");
+        const plot = container.querySelector(".plot-text");
+
+        if (plot.classList.contains("collapsed")) {
+
+            plot.classList.remove("collapsed");
+            button.textContent = "Show Less";
+
+        } else {
+
+            plot.classList.add("collapsed");
+            button.textContent = "Show More";
+
+        }
+    }
+
+
+    document.querySelectorAll(".plot-container").forEach(container => {
+
+        const plot = container.querySelector(".plot-text");
+        const button = container.querySelector(".show-more-btn");
+
+        if (plot.scrollHeight <= plot.clientHeight) {
+            button.style.display = "none";
+        }
+
+    });
+
+    document.querySelectorAll(".flash-message").forEach(message => {
+    setTimeout(() => {
+        message.classList.add("hide");
+
+        setTimeout(() => {
+            message.remove();
+        }, 500);
+
+    }, 3000);
+    });
+
+</script>
+
+
+</body>
+</html>

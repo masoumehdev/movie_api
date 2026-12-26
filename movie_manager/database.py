@@ -2,11 +2,15 @@ import sqlite3
 import os 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, "movie.db")
+DB_PATH = os.path.join(BASE_DIR, "movies.db")
+
+def get_connection():
+    conn = sqlite3.connect(DB_PATH)
+    return conn
 
 def create_database():
 
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
 
     cursor.execute("""
@@ -18,14 +22,15 @@ def create_database():
         genre TEXT,
         director TEXT,
         actors TEXT,
-        plot TEXT
+        plot TEXT,
+        poster TEXT
         )
     """)
 
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS favorites(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        movie_id INTEGER,
+        movie_id INTEGER UNIQUE,
         FOREIGN KEY (movie_id) REFERENCES movies(id)
         )
     """)
@@ -33,3 +38,9 @@ def create_database():
     conn.commit()
     cursor.close()
     conn.close()
+
+if __name__ == "__main__":
+    create_database()
+    print("New database created successfully!")
+
+

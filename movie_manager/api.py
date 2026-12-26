@@ -7,18 +7,12 @@ ENV_PATH = os.path.join(BASE_DIR, ".env")
 
 load_dotenv(ENV_PATH)
 
-def search_movie():
-
-    while True:
-        title = input("Enter movie title: ")
-
-        if not title:
-            print("Title cannot be empty")
-            continue
-
-        break
+def search_movie(title):
 
     api_key = os.getenv("OMDB_API_KEY")
+
+    if not api_key:
+        return None
 
     url = "https://www.omdbapi.com/"
 
@@ -29,15 +23,13 @@ def search_movie():
     }
 
     try:
-        response = requests.get(url, params=params)
+        response = requests.get(url, params=params, timeout=10)
         response.raise_for_status()
     except requests.RequestException:
-        print("Unable to connect to the movie service")
         return
     
     data = response.json()
     if data["Response"] == "False":
-        print("Movie not found")
         return 
-    
+
     return data

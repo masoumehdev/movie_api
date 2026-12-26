@@ -20,7 +20,7 @@ while True:
     2. Show movie
     3. Search saved movie
     4. Delete movie
-    5.  Edit movie 
+    5. Edit movie 
     6. Sort movies
     7. Add to favorites
     8. Show favorites
@@ -42,10 +42,12 @@ while True:
         break
 
     if choice == 1:
+        title = input("Enter movie title: ").strip()
         data = search_movie()
 
         if data:
-            save_movie(data)
+            resalt = save_movie(data)
+            print(resalt)
     elif choice == 2:
         show_movies()
     elif choice == 3:

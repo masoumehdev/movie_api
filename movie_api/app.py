@@ -1,15 +1,24 @@
-from flask import Flask, request
+from flask import Flask, request, render_template, redirect, url_for, flash
 import sqlite3
 from pathlib import Path
 import math
 import os
 import logging
 from dotenv import load_dotenv
+import sys
 
 logging.basicConfig(level=logging.ERROR)
 logger = logging.getLogger(__name__)
 
-load_dotenv()
+BASE_DIR = Path(__file__).resolve().parent
+
+ENV_PATH = BASE_DIR.parent / "movie_manager" / ".env"
+load_dotenv(ENV_PATH)
+
+sys.path.append(str(BASE_DIR.parent / "movie_manager"))
+
+from api import search_movie
+from manager import save_movie, add_to_favorites, show_favorites, remove_from_favorites
 
 API_KEY = os.getenv("API_KEY")
 
@@ -24,10 +33,15 @@ def check_api_key():
 
     return None
 
-app = Flask(__name__)
+load_dotenv(ENV_PATH)
 
-BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = BASE_DIR.parent / "movie_manager" / "movie.db" 
+app = Flask(__name__)
+app.secret_key = os.getenv("FLASK_SECRET_KEY")
+
+print("Secret key loaded:", bool(app.secret_key))
+print("ENV path exists:", ENV_PATH.exists())
+
+DB_PATH = BASE_DIR.parent / "movie_manager" / "movies.db" 
 
 def get_connection():
     return sqlite3.connect(DB_PATH)
@@ -69,9 +83,290 @@ def validate_movie_data(data):
             
     return None
 
+@app.route("/search-movie")
+def search_external_movie():
+
+    title = request.args.get("title", "").strip()
+
+    conn = None
+    cursor = None
+
+    try:
+        conn = get_connection()
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+
+        # Check if movie exists in database
+        cursor.execute("""
+            SELECT
+                movies.id,
+                movies.title,
+                movies.year,
+                movies.rating,
+                movies.genre,
+                movies.director,
+                movies.poster,
+                movies.plot,
+                movies.actors,
+                CASE
+                    WHEN favorites.movie_id IS NOT NULL THEN 1
+                    ELSE 0
+                END AS is_favorite
+            FROM movies
+            LEFT JOIN favorites
+            ON movies.id = favorites.movie_id
+            WHERE movies.title LIKE ?
+            ORDER BY movies.id DESC
+        """, (f"%{title}%",))
+
+        search_results = cursor.fetchall()
+
+        # Get all saved movies
+        cursor.execute("""
+            SELECT
+                movies.id,
+                movies.title,
+                movies.year,
+                movies.rating,
+                movies.genre,
+                movies.director,
+                movies.poster,
+                movies.plot,
+                movies.actors,
+                CASE
+                    WHEN favorites.movie_id IS NOT NULL THEN 1
+                    ELSE 0
+                END AS is_favorite
+            FROM movies
+            LEFT JOIN favorites
+            ON movies.id = favorites.movie_id
+            ORDER BY movies.id DESC
+        """)
+
+        movies = cursor.fetchall()
+
+        cursor.execute("SELECT COUNT(*) FROM favorites")
+        favorites_count = cursor.fetchone()[0]
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if conn:
+            conn.close()
+
+    if not title:
+        return render_template(
+            "index.html",
+            movies=movies,
+            search="",
+            external_movie=None,
+            error="Please enter a movie title",
+            favorites_count=favorites_count
+        )
+
+    if search_results:
+        return render_template(
+            "index.html",
+            movies=movies,
+            search_results=search_results,
+            search=title,
+            external_movie=None,
+            favorites_count=favorites_count
+        )
+
+    movie = search_movie(title)
+
+    if not movie:
+        return render_template(
+            "index.html",
+            movies=movies,
+            search="",
+            search_results=[],
+            external_movie=None,
+            error="Movie not found or service unavailable",
+            favorites_count=favorites_count
+        )
+
+    return render_template(
+        "index.html",
+        movies=movies,
+        search="",
+        search_results=[],
+        external_movie=movie,
+        favorites_count=favorites_count
+    )
+
+@app.route("/save-movie", methods=["POST"])
+def save_external_movie():
+
+    title = request.form.get("title", "").strip()
+
+    if not title:
+        flash("Movie title is required", "error")
+        return redirect(url_for("hello_movie"))
+
+    movie = search_movie(title)
+
+    if not movie:
+        flash("Movie not found", "error")
+        return redirect(url_for("hello_movie"))
+
+    result = save_movie(movie)
+
+    if result == "Movie saved successfully":
+        flash("Movie saved successfully!", "success")
+
+    elif result == "movie already exists":
+        flash("This movie already exists in your collection", "error")
+
+    else:
+        flash("Something went wrong while saving the movie", "error")
+
+    return redirect(url_for("hello_movie"))
+
+@app.route("/add-to-favorites/<int:movie_id>", methods=["POST"])
+def add_favorite(movie_id):
+
+    result = add_to_favorites(movie_id)
+
+    if result == "Movie added to favorites":
+        flash("Movie added to favorites!", "success")
+    else:
+        flash(result, "error")
+
+    return redirect(request.referrer or url_for("hello_movie"))
+
+@app.route("/favorites")
+def favorites_page():
+
+    conn = None
+    cursor = None
+
+    try:
+        conn = get_connection()
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            SELECT movies.*
+            FROM movies
+            JOIN favorites
+            ON movies.id = favorites.movie_id
+            ORDER BY movies.id DESC
+        """)
+
+        favorites = cursor.fetchall()
+
+        cursor.execute("SELECT COUNT(*) FROM favorites")
+        favorites_count = cursor.fetchone()[0]
+
+        return render_template("favorites.html", favorites=favorites, favorites_count=favorites_count)
+
+    except sqlite3.Error:
+        logger.exception("Database error in favorites_page")
+        return "Database error", 500
+
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
+
+@app.route("/remove-from-favorites/<int:movie_id>", methods=["POST"])
+def remove_favorite(movie_id):
+
+    result = remove_from_favorites(movie_id)
+
+    if result == "Movie removed from favorites":
+        flash("Movie removed from favorites!", "success")
+    else:
+        flash(result, "error")
+
+    return redirect(url_for("favorites_page"))
+
 @app.route("/")
 def hello_movie():
-    return "Hello, Movie API!"
+
+    conn = None
+    cursor = None
+
+    search = request.args.get("search", "").strip()
+
+    try:
+        conn = get_connection()
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+
+        if search:
+            cursor.execute("""
+                SELECT
+                movies.id,
+                movies.title,
+                movies.year,
+                movies.rating,
+                movies.genre,
+                movies.director,
+                movies.poster,
+                movies.plot,
+                movies.actors,
+                CASE
+                    WHEN favorites.movie_id IS NOT NULL THEN 1
+                    ELSE 0
+                END AS is_favorite
+            FROM movies
+            LEFT JOIN favorites
+            ON movies.id = favorites.movie_id
+            WHERE movies.title LIKE ?
+            ORDER BY movies.id DESC
+            """, (f"%{search}%",))
+
+        else:
+            cursor.execute("""
+            SELECT
+            movies.id,
+            movies.title,
+            movies.year,
+            movies.rating,
+            movies.genre,
+            movies.director,
+            movies.poster,
+            movies.plot,
+            movies.actors,
+            CASE
+                WHEN favorites.movie_id IS NOT NULL THEN 1
+                ELSE 0
+            END AS is_favorite
+        FROM movies
+        LEFT JOIN favorites
+        ON movies.id = favorites.movie_id
+        ORDER BY movies.id DESC
+            """)
+
+        movies = cursor.fetchall()
+
+        cursor.execute("SELECT COUNT(*) FROM favorites")
+        favorites_count = cursor.fetchone()[0]
+
+        print("Search value:", repr(search))
+        return render_template(
+            "index.html",
+            movies=movies,
+            search=search,
+            favorites_count=favorites_count
+        )
+
+    except sqlite3.Error:
+        logger.exception("Database error in hello_movie")
+        return "Database error", 500
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if conn:
+            conn.close()
+
 
 @app.route("/movies", methods=["GET"])
 def movie_list():

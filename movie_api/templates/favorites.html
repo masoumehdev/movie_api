@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Favorites - Movie Manager</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="flash-message {{ category }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <header class="navbar">
+        <div class="logo">MOVIE<span>MANAGER</span></div>
+
+        <nav>
+            <a href="{{ url_for('hello_movie') }}">Home</a>
+            <a href="{{ url_for('hello_movie') }}">Movies</a>
+            <a href="{{ url_for('favorites_page') }}">
+                Favorites <span class="favorites-count">{{ favorites_count }}</span>
+            </a>
+        </nav>
+    </header>
+
+    <main>
+        <section class="hero">
+
+            <h1>My Favorites</h1>
+            <p class="hero-subtitle">Your favorite movies in one place</p>
+
+            {% if favorites %}
+
+                <div class="movies-grid">
+
+                    {% for movie in favorites %}
+
+                    <div class="movie-card">
+
+                        {% if movie["poster"] and movie["poster"] != "N/A" %}
+                            <img src="{{ movie['poster'] }}"
+                                 alt="{{ movie['title'] }} poster">
+                        {% endif %}
+
+                        <div class="movie-content">
+
+                            <h3>{{ movie["title"] }}</h3>
+
+                            <div class="movie-info">
+                                <span>{{ movie["year"] }}</span>
+                                <span>{{ movie["genre"] }}</span>
+                            </div>
+
+                            <p class="movie-rating">
+                                ⭐ {{ movie["rating"] }} / 10
+                            </p>
+
+                            <form action="{{ url_for('remove_favorite', movie_id=movie['id']) }}" method="POST">
+
+                            <button type="submit" class="remove-favorite-button">
+                                Remove from Favorites
+                            </button>
+
+                            </form>
+
+                        </div>
+
+                    </div>
+
+                    {% endfor %}
+
+                </div>
+
+            {% else %}
+
+                <p>No favorite movies found.</p>
+
+            {% endif %}
+
+        </section>
+    </main>
+
+</body>
+</html>
