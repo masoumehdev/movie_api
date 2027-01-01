@@ -1,9 +1,5 @@
 import sqlite3
-from database import DB_PATH
-
-def get_connection():
-
-    return sqlite3.connect(DB_PATH)
+from database import get_connection
 
 def close_connection(conn, cursor):
 
@@ -38,6 +34,7 @@ def get_choice(min_choice, max_choice):
 
 def show_movie_info(movie):
 
+    print(f"ID:{movie[0]}")
     print(f"Title:{movie[1]}")
     print(f"Year:{movie[2]}")
     print(f"Rating:{movie[3]}")
@@ -213,7 +210,7 @@ def edit_movie():
             5: "plot"
         }
 
-        choice = get_choice(1, 6)
+        choice = get_choice(1, 5)
 
         column = columns[choice]
 
@@ -250,11 +247,11 @@ def sort_movies():
 
         sort_options = {
             1: ("rating", "DESC"),
-            2: ("year", "DESC"),
-            3: ("title", "ASC")
+            2: ("title", "ASC"),
+            3: ("year", "DESC")
         }
 
-        choice = get_choice(1, 4)
+        choice = get_choice(1, 3)
 
         column, order = sort_options[choice]
 

@@ -3,6 +3,7 @@ from api import search_movie
 from manager import (
     save_movie,
     show_movies, 
+    show_movie_info,
     search_saved_movie, 
     delete_movie, 
     edit_movie,
@@ -13,6 +14,23 @@ from manager import (
     )
 
 create_database()
+
+def get_movie_id():
+    while True:
+        try:
+            movie_id = int(input("Enter movie ID (0 to cancel): "))
+
+            if movie_id == 0:
+                return None
+
+            if movie_id < 0:
+                print("ID must be a positive number.")
+                continue
+
+            return movie_id
+
+        except ValueError:
+            print("Enter a valid movie ID.")
 
 while True:
     print("""
@@ -43,7 +61,7 @@ while True:
 
     if choice == 1:
         title = input("Enter movie title: ").strip()
-        data = search_movie()
+        data = search_movie(title)
 
         if data:
             resalt = save_movie(data)
@@ -59,10 +77,32 @@ while True:
     elif choice == 6:
         sort_movies()
     elif choice == 7:
-        add_to_favorites()
+        movie_id = get_movie_id()
+
+        if movie_id is not None:
+            result = add_to_favorites(movie_id)
+            print(result)
+        else:
+            print("Operation cancelled.")
     elif choice == 8:
-        show_favorites()
+        favorites = show_favorites()
+
+        if isinstance(favorites, str):
+            print(favorites)
+
+        elif not favorites:
+            print("No favorite movies found.")
+
+        else:
+            for movie in favorites:
+                show_movie_info(movie)
     elif choice == 9:
-        remove_from_favorites()
+        movie_id = get_movie_id()
+
+        if movie_id is not None:
+            result = remove_from_favorites(movie_id)
+            print(result)
+        else:
+            print("Operation cancelled.")
     elif choice == 0:
         break
